@@ -446,15 +446,19 @@ window.APP_CONFIG={
   function fsize(n){return n<1024?n+' B':n<1048576?Math.round(n/1024)+' KB':(n/1048576).toFixed(1)+' MB';}
   function hm(iso){var d=new Date(iso),n=new Date();return (d.toDateString()===n.toDateString()?'':(MON[d.getMonth()]+' '+d.getDate()+', '))+tm(d);}
   function curChat(){return S.chats.filter(function(c){return c.id===S.chan;})[0]||null;}
+  function isDM(c){return c&&c.name==='@dm';}
+  function cTitle(c){if(!isDM(c))return c.name;var o=(S.cmem||[]).filter(function(x){return x.chat_id===c.id&&x.user_id!==S.user.id;})[0];return o?memberName(o.user_id):'Direct chat';}
   function chatList(){
     if(S.newGroup)return newGroupForm();
-    return '<div class="row"><span class="muted small">Adults only. Pick a chat to open it.</span><button class="btn primary" style="flex:none;white-space:nowrap" data-act="gnew">+ New group</button></div>'+
+    return '<div class="row"><span class="muted small">Adults only. Pick a chat to open it.</span><button class="btn primary" style="flex:none;white-space:nowrap" data-act="gnew">+ New chat</button></div>'+
       '<div class="card" style="padding:4px 12px">'+(S.chats.map(function(c){
         var l=S.last[c.id];
-        return '<button class="crow" data-act="chan" data-id="'+c.id+'"><span class="num">'+esc((c.name||'?').charAt(0).toUpperCase())+'</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start"><b>'+esc(c.name)+'</b><span class="muted small" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(l?esc(memberName(l.user_id))+': '+esc(l.body||(l.attachment_name?'📎 '+l.attachment_name:'')):'No messages yet')+'</span></span>'+(l?'<span class="muted small">'+hm(l.created_at)+'</span>':'')+'</button>';
+        return '<button class="crow" data-act="chan" data-id="'+c.id+'"><span class="num">'+esc((cTitle(c)||'?').charAt(0).toUpperCase())+'</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start"><b>'+esc(cTitle(c))+'</b><span class="muted small" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(l?esc(memberName(l.user_id))+': '+esc(l.body||(l.attachment_name?'📎 '+l.attachment_name:'')):'No messages yet')+'</span></span>'+(l?'<span class="muted small">'+hm(l.created_at)+'</span>':'')+'</button>';
       }).join('')||'<span class="muted small">No chats yet.</span>')+'</div>'+note();
   }
   function newGroupForm(){
+    if(!S.grp)return '<button class="btn link" style="align-self:flex-start" data-act="gcancel">‹ All chats</button><div class="card"><b>New chat</b><span class="muted small">Message one person directly, or start a group.</span><button class="btn primary" data-act="ggroup">+ New group</button></div><span class="eyebrow">Message one person</span><div class="card" style="padding:4px 12px">'+
+      (S.members.filter(function(m){return m.user_id!==S.user.id;}).map(function(m){return '<button class="crow" data-act="dm" data-id="'+m.user_id+'"><span class="num">'+esc((m.display_name||'?').charAt(0).toUpperCase())+'</span><b style="flex:1;text-align:left">'+esc(m.display_name||'Member')+'</b>'+(m.role!=='parent'?'<span class="chip c-ok">'+(m.role==='manager'?'Manager':'Coach')+'</span>':'')+'</button>';}).join('')||'<span class="muted small">Nobody else has joined yet. Invite parents from the Team tab.</span>')+'</div>'+note();
     return '<button class="btn link" style="align-self:flex-start" data-act="gcancel">‹ All chats</button><div class="card"><b>New group</b>'+fld('g-name','Group name','','text','e.g. Snack crew')+
       '<span class="muted small">Choose the members (you are added automatically).</span><div class="wrap"><button class="btn" data-act="gall">Select all</button><button class="btn" data-act="gnone">None</button></div>'+
       S.members.filter(function(m){return m.user_id!==S.user.id;}).map(function(m){return '<label class="chk"><input type="checkbox" data-mem="'+m.user_id+'"><span>'+esc(m.display_name||'Member')+(m.role!=='parent'?' <span class="muted small">('+m.role+')</span>':'')+'</span></label>';}).join('')+
@@ -473,13 +477,13 @@ window.APP_CONFIG={
         (sel?'<div class="wrap msgbar"><button class="btn" data-act="mreply" data-id="'+m.id+'">Reply</button>'+REACT.map(function(e,i){return '<button class="btn" data-act="mre" data-id="'+m.id+'" data-k="'+i+'" aria-label="React '+e+'">'+e+'</button>';}).join('')+((me||staff())?'<button class="btn" style="color:var(--red-ink)" data-act="mdel" data-id="'+m.id+'">Remove</button>':'')+'</div>':'')+'</div>';
     }).join('');
     var repl=S.reply?'<div class="note" style="display:flex;justify-content:space-between;gap:8px"><span>Replying to '+esc(S.reply.w)+': '+esc(S.reply.t)+'</span><button class="btn link" data-act="mrcancel">✕</button></div>':'';
-    return '<div class="row"><button class="btn link" data-act="chanback">‹ All chats</button>'+((c.created_by===S.user.id&&!c.is_default)?'<button class="btn link" style="color:var(--red-ink)" data-act="cdel">'+(S.chatDel?'Tap again to delete group':'Delete group')+'</button>':'')+'</div><b style="font-size:18px">'+esc(c.name)+'</b>'+
+    return '<div class="row"><button class="btn link" data-act="chanback">‹ All chats</button>'+((c.created_by===S.user.id&&!c.is_default)?'<button class="btn link" style="color:var(--red-ink)" data-act="cdel">'+(S.chatDel?'Tap again to delete':(isDM(c)?'Delete chat':'Delete group'))+'</button>':'')+'</div><b style="font-size:18px">'+esc(cTitle(c))+'</b>'+
       '<div class="msgs">'+(msgs||'<span class="muted small">No messages yet. Say hello!</span>')+'</div>'+note()+repl+
       '<div class="compose"><input type="file" id="file" hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt"><button class="btn attach" data-act="file" aria-label="Attach a photo or file">↑</button>'+
       '<textarea id="draft" rows="1" placeholder="Message" aria-label="Message">'+esc(S.draft)+'</textarea><button class="btn primary" data-act="send"'+(S.busy?' disabled':'')+'>Send</button></div>';
   }
   async function loadChats(){
-    var c=await sb.from('chats').select('id,name,is_default,created_by').eq('team_id',S.team.id).order('created_at',{ascending:true});if(c.error)throw c.error;S.chats=c.data;
+    var c=await sb.from('chats').select('id,name,is_default,created_by').eq('team_id',S.team.id).order('created_at',{ascending:true});if(c.error)throw c.error;S.chats=c.data;var cmq=await sb.from('chat_members').select('chat_id,user_id');S.cmem=cmq.error?[]:cmq.data;
     for(var i=0;i<S.chats.length;i++){var l=await sb.from('messages').select('id,user_id,body,attachment_name,created_at').eq('chat_id',S.chats[i].id).order('created_at',{ascending:false}).limit(2);if(!l.error){S.last[S.chats[i].id]=l.data[0]||null;S.recent=S.recent||{};S.recent[S.chats[i].id]=l.data.slice().reverse();}}
   }
   async function loadMsgs(){
@@ -905,15 +909,22 @@ window.APP_CONFIG={
       else if(a==='chan'){S.chan=id;S.selMsg=null;S.reply=null;S.msgs=[];await loadMsgs();window.scrollTo(0,document.body.scrollHeight);
       }else if(a==='chanback'){S.chan=null;S.selMsg=null;S.reply=null;S.chatDel=false;await loadChats();
       }else if(a==='chat-team'){S.tab='chat';var tc=S.chats.filter(function(c){return c.is_default;})[0];if(tc){S.chan=tc.id;await loadMsgs();}
-      }else if(a==='gnew'){S.newGroup=true;
-      }else if(a==='gcancel'){S.newGroup=false;
+      }else if(a==='gnew'){S.newGroup=true;S.grp=false;var mq=await sb.from('team_members').select('user_id,display_name,role').eq('team_id',S.team.id);if(!mq.error)S.members=mq.data;
+      }else if(a==='ggroup'){S.grp=true;
+      }else if(a==='dm'){
+        var ex=S.chats.filter(function(c){return isDM(c)&&(S.cmem||[]).some(function(x){return x.chat_id===c.id&&x.user_id===id;});})[0];
+        if(!ex){var cd=await sb.from('chats').insert({team_id:S.team.id,name:'@dm',created_by:S.user.id}).select('id').single();if(cd.error)throw cd.error;
+          var cm2=await sb.from('chat_members').insert([S.user.id,id].map(function(u){return {chat_id:cd.data.id,user_id:u};}));if(cm2.error)throw cm2.error;
+          await loadChats();ex={id:cd.data.id};}
+        S.newGroup=false;S.grp=false;S.chan=ex.id;S.msgs=[];await loadMsgs();
+      }else if(a==='gcancel'){S.newGroup=false;S.grp=false;
       }else if(a==='gall'||a==='gnone'){document.querySelectorAll('input[data-mem]').forEach(function(i){i.checked=(a==='gall');});return;
       }else if(a==='gcreate'){
         var gn=val('g-name');if(!gn){S.err='Enter a group name.';return render();}
         var mem=[];document.querySelectorAll('input[data-mem]').forEach(function(i){if(i.checked)mem.push(i.getAttribute('data-mem'));});
         var cg=await sb.from('chats').insert({team_id:S.team.id,name:gn,created_by:S.user.id}).select('id').single();if(cg.error)throw cg.error;
         var cm=await sb.from('chat_members').insert([S.user.id].concat(mem).map(function(u){return {chat_id:cg.data.id,user_id:u};}));if(cm.error)throw cm.error;
-        S.newGroup=false;await loadChats();S.chan=cg.data.id;await loadMsgs();
+        S.newGroup=false;S.grp=false;await loadChats();S.chan=cg.data.id;await loadMsgs();
       }else if(a==='cdel'){
         if(!S.chatDel){S.chatDel=true;}else{var xc=await sb.from('chats').delete().eq('id',S.chan);if(xc.error)throw xc.error;S.chan=null;S.chatDel=false;await loadChats();}
       }else if(a==='msel'){S.selMsg=S.selMsg===id?null:id;

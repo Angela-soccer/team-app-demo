@@ -290,6 +290,12 @@ window.APP_CONFIG={
     var cur=rs(e.id,p.id),B=[['yes','Going'],['maybe','Maybe'],['no',"Can't make it"]];
     return (label?'<span class="muted small">'+esc(label)+'</span>':'')+'<div class="rsv" style="display:flex;gap:6px">'+B.map(function(b){return '<button class="btn'+(cur===b[0]?' on':'')+'" data-act="rsvp" data-id="'+e.id+'|'+p.id+'|'+b[0]+'">'+b[1]+'</button>';}).join('')+'</div>';
   }
+  function locParts(l){l=l||'';var i=l.indexOf('||');return i<0?{fld:'',addr:l}:{fld:l.slice(0,i),addr:l.slice(i+2)};}
+  function locText(e){var p=locParts(e.location);return (p.fld&&p.addr)?p.fld+' · '+p.addr:(p.fld||p.addr);}
+  function mapsUrl(a){return 'https://maps.apple.com/?q='+encodeURIComponent(a);}
+  function savedOpps(){var o={};S.events.forEach(function(e){if(e.opponent)o[e.opponent]=1;});return Object.keys(o).sort();}
+  function savedLocs(){var o={};S.events.forEach(function(e){var a=locParts(e.location).addr;if(a)o[a]=1;});return Object.keys(o).sort();}
+  function shortAddr(n){var p=String(n||'').split(', ');if(p.length>3&&/^(United States|USA|Mexico|Spain|Canada)$/.test(p[p.length-1]))p.pop();if(p.length>4&&/^\d{5}/.test(p[p.length-1]))p.pop();return p.slice(0,6).join(', ');}
   function title(e){return e.type==='Game'?('vs. '+(e.opponent||'TBD')):(e.title||e.type);}
   function card(e){
     var d=new Date(e.starts_at),past=isPast(e),k=kids();
@@ -304,7 +310,7 @@ window.APP_CONFIG={
     var openN=past?0:dutiesOf(e.id).filter(function(x){return !x.player_id;}).length;
     var sp=openN?'<span class="chip c-warn">'+openN+(openN===1?' spot open':' spots open')+'</span>':'';
     var goingN=S.players.filter(function(p){return rs(e.id,p.id)==='yes';}).length;
-    return '<div class="card"><button data-act="evopen" data-id="'+e.id+'" style="all:unset;cursor:pointer;display:block;width:100%"><div class="ev"><div class="date"><em>'+DAYS[d.getDay()]+'</em><b>'+MON[d.getMonth()]+' '+d.getDate()+'</b></div><div><div class="tags">'+tag+res+(past?'<span class="chip c-no">'+goingN+' attended</span>':'')+st2+sp+'</div><b>'+esc(title(e))+'</b><span class="muted small">'+tm(d)+(e.ends_at?' – '+tm(new Date(e.ends_at)):'')+(e.location?' · '+esc(e.location):'')+'</span></div><span class="muted" aria-hidden="true" style="margin-left:auto;align-self:center;font-size:22px">›</span></div></button>'+mid+'</div>';
+    return '<div class="card"><button data-act="evopen" data-id="'+e.id+'" style="all:unset;cursor:pointer;display:block;width:100%"><div class="ev"><div class="date"><em>'+DAYS[d.getDay()]+'</em><b>'+MON[d.getMonth()]+' '+d.getDate()+'</b></div><div><div class="tags">'+tag+res+(past?'<span class="chip c-no">'+goingN+' attended</span>':'')+st2+sp+'</div><b>'+esc(title(e))+'</b><span class="muted small">'+tm(d)+(e.ends_at?' – '+tm(new Date(e.ends_at)):'')+(locText(e)?' · '+esc(locText(e)):'')+'</span></div><span class="muted" aria-hidden="true" style="margin-left:auto;align-self:center;font-size:22px">›</span></div></button>'+mid+'</div>';
   }
   function calView(){
     var up=S.events.filter(function(e){return !isPast(e);}),hi=S.events.filter(isPast).reverse();
@@ -324,7 +330,7 @@ window.APP_CONFIG={
     var seg='<div class="seg" role="tablist">'+tabs.map(function(t){return '<button role="tab" aria-selected="'+(S.evTab===t[0])+'" data-act="evtab" data-id="'+t[0]+'">'+t[1]+'</button>';}).join('')+'</div>';
     var body='';
     if(S.evTab==='details'){
-      var rows=row('Date',DAYS[d.getDay()]+', '+MON[d.getMonth()]+' '+d.getDate())+row('Time',tm(d)+(e.ends_at?' – '+tm(new Date(e.ends_at)):''))+(e.ends_at?row('Duration',durText(e)):'')+(e.arrive_at?row('Arrival time',tm(new Date(e.arrive_at))):'')+(e.location?row('Location',esc(e.location)):'');
+      var rows=row('Date',DAYS[d.getDay()]+', '+MON[d.getMonth()]+' '+d.getDate())+row('Time',tm(d)+(e.ends_at?' – '+tm(new Date(e.ends_at)):''))+(e.ends_at?row('Duration',durText(e)):'')+(e.arrive_at?row('Arrival time',tm(new Date(e.arrive_at))):'')+(locParts(e.location).fld?row('Field',esc(locParts(e.location).fld)):'')+(locParts(e.location).addr?row('Address','<a href="'+mapsUrl(locParts(e.location).addr)+'" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700">'+esc(locParts(e.location).addr)+' ↗</a>'):'');
       if(e.type==='Game')rows+=row('Opponent',esc(e.opponent||'TBD'))+(e.home_away?row('Home / away',e.home_away):'')+(e.uniform?row('Uniform',esc(e.uniform)):'')+((e.score_us!=null&&e.score_them!=null)?row('Final score',e.score_us+' – '+e.score_them):'');
       body='<div class="card">'+rows+(e.notes?'<div style="padding-top:8px"><span class="muted small">Notes</span><div>'+esc(e.notes)+'</div></div>':'')+'</div>'+
         (!past&&k.length?'<div class="card"><b>Your reply</b>'+k.map(function(p){return rsvpButtons(e,p,k.length>1?p.name:'');}).join('')+'</div>':'')+
@@ -357,6 +363,20 @@ window.APP_CONFIG={
   }
 
   /* ---------- event form (staff) ---------- */
+  function oppField(f){
+    var L=savedOpps();if(!L.length)return '<input id="e-opp" type="text" value="'+esc(f.opponent)+'" placeholder="Team name">';
+    var isNew=f.oppNew||(f.opponent&&L.indexOf(f.opponent)<0);
+    return '<span style="display:flex;flex-direction:column;gap:6px;flex:1"><select id="e-oppsel"><option value="">Choose…</option>'+L.map(function(o){return '<option'+((!isNew&&f.opponent===o)?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'<option value="__new"'+(isNew?' selected':'')+'>＋ New opponent…</option></select>'+(isNew?'<input id="e-opp" type="text" value="'+esc(f.opponent)+'" placeholder="Team name">':'')+'</span>';
+  }
+  function locBlock(f){
+    var L=savedLocs(),res=S.locRes||[];
+    return '<div style="padding:10px 0;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line)"><span class="muted small" style="font-weight:700">LOCATION</span>'+
+      (L.length?'<select id="e-locsel" style="min-height:42px;width:100%;box-sizing:border-box;border:none;border-radius:10px;background:var(--soft);padding:0 12px;font-size:16px;color:inherit"><option value="">Saved places…</option>'+L.map(function(o){return '<option'+(f.location===o?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select>':'')+
+      '<input id="e-loc" style="min-height:42px;width:100%;box-sizing:border-box;border:none;border-radius:10px;background:var(--soft);padding:0 12px;font-size:16px;color:inherit" type="text" value="'+esc(f.location)+'" placeholder="Address (type, or use search)" autocomplete="street-address">'+
+      '<div class="two"><button class="btn" data-act="locfind">🔍 Find address</button><button class="btn" data-act="locgps">📍 Use my location</button></div>'+
+      res.map(function(r,i){return '<button class="btn" style="text-align:left;justify-content:flex-start;height:auto;padding:8px 12px" data-act="locpick" data-id="'+i+'">'+esc(shortAddr(r.display_name))+'</button>';}).join('')+
+      '<input id="e-fld" style="min-height:42px;width:100%;box-sizing:border-box;border:none;border-radius:10px;background:var(--soft);padding:0 12px;font-size:16px;color:inherit" type="text" value="'+esc(f.fld||'')+'" placeholder="Field / extra details (e.g. Field 3, north lot)"></div>';
+  }
   function eventForm(){
     var f=S.ef,g=f.type==='Game';
     var sel=function(id,opts,cur){return '<select id="'+id+'">'+opts.map(function(o){return '<option'+(cur===o?' selected':'')+'>'+o+'</option>';}).join('')+'</select>';};
@@ -365,8 +385,8 @@ window.APP_CONFIG={
     return '<button class="btn link" style="align-self:flex-start" data-act="efcancel">‹ Back</button>'+
       '<div class="card"><b>'+(f.id?'Edit event':'New event')+'</b><div class="list">'+
       r('Type',sel('e-type',['Practice','Game','Event'],f.type))+
-      (g?r('Opponent',inp('e-opp','text',f.opponent,'Team name'))+r('Home / away',sel('e-ha',['Home','Away'],f.home_away||'Home'))+r('Uniform',inp('e-uni','text',f.uniform,'e.g. Green jersey')):r('Title',inp('e-title','text',f.title,f.type)))+
-      r('Date',inp('e-date','date',f.date))+r('Start',inp('e-start','time',f.start))+r('End',inp('e-end','time',f.end))+r('Arrive by',inp('e-arr','time',f.arrive))+r('Location',inp('e-loc','text',f.location,'Field 2'))+r('Notes',inp('e-notes','text',f.notes,'Optional'))+
+      (g?r('Opponent',oppField(f))+r('Home / away',sel('e-ha',['Home','Away'],f.home_away||'Home'))+r('Uniform',inp('e-uni','text',f.uniform,'e.g. Green jersey')):r('Title',inp('e-title','text',f.title,f.type)))+
+      r('Date',inp('e-date','date',f.date))+r('Start',inp('e-start','time',f.start))+r('End',inp('e-end','time',f.end))+r('Arrive by',inp('e-arr','time',f.arrive))+locBlock(f)+r('Notes',inp('e-notes','text',f.notes,'Optional'))+
       (g&&f.id?r('Score (us)',inp('e-su','number',f.su,''))+r('Score (them)',inp('e-st','number',f.st,'')):'')+
       '</div></div>'+
       (f.id?'':'<div class="card"><b>Volunteer duties</b><span class="muted small">Tick the duties this event needs. You can change them later.</span>'+S.dutyOpts.map(function(o,i){return '<label class="chk"><input type="checkbox" class="e-duty" value="'+esc(o)+'"'+(f.duties.indexOf(o)>=0?' checked':'')+'><span>'+esc(o)+'</span></label>';}).join('')+'</div>')+
@@ -376,18 +396,18 @@ window.APP_CONFIG={
   function readEf(){
     var f=S.ef;if(!f)return;var v=function(i){var e=$(i);return e?e.value.trim():null;};
     var t=v('e-type');if(t!==null)f.type=t;
-    ['opponent:e-opp','home_away:e-ha','uniform:e-uni','title:e-title','date:e-date','start:e-start','end:e-end','arrive:e-arr','location:e-loc','notes:e-notes','su:e-su','st:e-st'].forEach(function(p){var a=p.split(':'),x=v(a[1]);if(x!==null)f[a[0]]=x;});
+    ['opponent:e-opp','home_away:e-ha','uniform:e-uni','title:e-title','date:e-date','start:e-start','end:e-end','arrive:e-arr','location:e-loc','fld:e-fld','notes:e-notes','su:e-su','st:e-st'].forEach(function(p){var a=p.split(':'),x=v(a[1]);if(x!==null)f[a[0]]=x;});
     var ds=document.querySelectorAll('.e-duty');if(ds.length){f.duties=[];ds.forEach(function(c){if(c.checked)f.duties.push(c.value);});}
   }
-  function newEf(){var d=new Date();d.setDate(d.getDate()+(((6-d.getDay())+7)%7||7));return {id:null,type:'Practice',opponent:'',home_away:'Home',uniform:'',title:'Practice',date:dateInput(d),start:'09:00',end:'10:00',arrive:'',location:'',notes:'',su:'',st:'',duties:[]};}
-  function efFrom(e){var s=new Date(e.starts_at);return {id:e.id,type:e.type,opponent:e.opponent||'',home_away:e.home_away||'Home',uniform:e.uniform||'',title:e.title||'',date:dateInput(s),start:timeInput(s),end:e.ends_at?timeInput(new Date(e.ends_at)):'',arrive:e.arrive_at?timeInput(new Date(e.arrive_at)):'',location:e.location||'',notes:e.notes||'',su:e.score_us==null?'':e.score_us,st:e.score_them==null?'':e.score_them,duties:[]};}
+  function newEf(){var d=new Date();d.setDate(d.getDate()+(((6-d.getDay())+7)%7||7));return {id:null,type:'Practice',opponent:'',home_away:'Home',uniform:'',title:'Practice',date:dateInput(d),start:'09:00',end:'10:00',arrive:'',location:'',fld:'',notes:'',su:'',st:'',duties:[]};}
+  function efFrom(e){var s=new Date(e.starts_at);return {id:e.id,type:e.type,opponent:e.opponent||'',home_away:e.home_away||'Home',uniform:e.uniform||'',title:e.title||'',date:dateInput(s),start:timeInput(s),end:e.ends_at?timeInput(new Date(e.ends_at)):'',arrive:e.arrive_at?timeInput(new Date(e.arrive_at)):'',location:locParts(e.location).addr,fld:locParts(e.location).fld,notes:e.notes||'',su:e.score_us==null?'':e.score_us,st:e.score_them==null?'':e.score_them,duties:[]};}
   async function saveEvent(){
     var f=S.ef,g=f.type==='Game';
     if(!f.date||!f.start)throw new Error('Choose a date and a start time.');
     if(g&&!f.opponent)throw new Error('Enter the opponent.');
     var starts=mk(f.date,f.start),ends=f.end?mk(f.date,f.end):null,arr=f.arrive?mk(f.date,f.arrive):null;
     if(ends&&new Date(ends)<=new Date(starts))throw new Error('The end time must be after the start.');
-    var row={type:f.type,title:g?'':(f.title||f.type),opponent:g?f.opponent:'',home_away:g?f.home_away:null,uniform:g?f.uniform:'',starts_at:starts,ends_at:ends,arrive_at:arr,location:f.location,notes:f.notes,
+    var row={type:f.type,title:g?'':(f.title||f.type),opponent:g?f.opponent:'',home_away:g?f.home_away:null,uniform:g?f.uniform:'',starts_at:starts,ends_at:ends,arrive_at:arr,location:(f.fld?f.fld+'||':'')+f.location,notes:f.notes,
       score_us:(g&&f.su!=='')?parseInt(f.su,10):null,score_them:(g&&f.st!=='')?parseInt(f.st,10):null};
     if(g&&row.score_us!=null&&row.score_them!=null)row.status='finished';
     if(f.id){var u=await sb.from('events').update(row).eq('id',f.id);if(u.error)throw u.error;}
@@ -525,7 +545,7 @@ window.APP_CONFIG={
     var h='';
     if(ng){var d=new Date(ng.starts_at);
       var ncp=k.length===1?chipFor(rs(ng.id,k[0].id)):null;
-      h+='<div class="card"><div class="row"><span class="eyebrow">Next game</span>'+(ncp?'<span class="chip '+(ncp[0]==='No reply'?'c-warn':ncp[1])+'">'+ncp[0]+'</span>':'')+'</div><b style="font-size:20px">'+esc(title(ng))+'</b><span class="muted">'+DAYS[d.getDay()]+', '+MON[d.getMonth()]+' '+d.getDate()+' · '+tm(d)+(ng.location?' · '+esc(ng.location):'')+'</span>'+
+      h+='<div class="card"><div class="row"><span class="eyebrow">Next game</span>'+(ncp?'<span class="chip '+(ncp[0]==='No reply'?'c-warn':ncp[1])+'">'+ncp[0]+'</span>':'')+'</div><b style="font-size:20px">'+esc(title(ng))+'</b><span class="muted">'+DAYS[d.getDay()]+', '+MON[d.getMonth()]+' '+d.getDate()+' · '+tm(d)+(locText(ng)?' · '+esc(locText(ng)):'')+'</span>'+
         (k.map(function(p){return rsvpButtons(ng,p,k.length>1?p.name:'');}).join(''))+'<button class="btn link" style="align-self:flex-start" data-act="evgo" data-id="'+ng.id+'">Details ›</button></div>';
     }else h+='<div class="note">No upcoming game yet.'+(staff()?' Add one in Calendar.':'')+'</div>';
     var R=S.record;
@@ -711,7 +731,7 @@ window.APP_CONFIG={
   function finishedList(){
     var fin=S.events.filter(function(e){return e.type==='Game'&&e.status==='finished';}).reverse();
     if(!fin.length)return '';
-    return '<span class="eyebrow">Finished games</span>'+fin.map(function(e){return '<div class="card"><div class="row"><b>'+esc(title(e))+'</b><span class="chip '+(e.score_us>e.score_them?'c-ok':e.score_us<e.score_them?'c-red':'c-no')+'">'+(e.score_us>e.score_them?'W ':e.score_us<e.score_them?'L ':'D ')+e.score_us+' – '+e.score_them+'</span></div><span class="muted small">'+hm(e.starts_at)+(e.location?' · '+esc(e.location):'')+'</span></div>';}).join('');
+    return '<span class="eyebrow">Finished games</span>'+fin.map(function(e){return '<div class="card"><div class="row"><b>'+esc(title(e))+'</b><span class="chip '+(e.score_us>e.score_them?'c-ok':e.score_us<e.score_them?'c-red':'c-no')+'">'+(e.score_us>e.score_them?'W ':e.score_us<e.score_them?'L ':'D ')+e.score_us+' – '+e.score_them+'</span></div><span class="muted small">'+hm(e.starts_at)+(locText(e)?' · '+esc(locText(e)):'')+'</span></div>';}).join('');
   }
   function parentGame(){
     var live=S.events.filter(function(e){return e.status==='live'&&e.live;})[0],h='';
@@ -909,6 +929,21 @@ window.APP_CONFIG={
       else if(a==='chan'){S.chan=id;S.selMsg=null;S.reply=null;S.msgs=[];await loadMsgs();window.scrollTo(0,document.body.scrollHeight);
       }else if(a==='chanback'){S.chan=null;S.selMsg=null;S.reply=null;S.chatDel=false;await loadChats();
       }else if(a==='chat-team'){S.tab='chat';var tc=S.chats.filter(function(c){return c.is_default;})[0];if(tc){S.chan=tc.id;await loadMsgs();}
+      }else if(a==='locfind'){
+        readEf();var q=S.ef.location;if(!q||q.length<3){S.err='Type a place or address first (at least 3 letters).';return render();}
+        S.busy=true;render();
+        try{var rr=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q='+encodeURIComponent(q));if(!rr.ok)throw new Error('search');S.locRes=await rr.json();if(!S.locRes.length)S.err='No address found. Try adding the city, or type it manually.';}
+        catch(er){S.err='Could not search addresses right now. You can type the address manually.';}
+        S.busy=false;
+      }else if(a==='locpick'){readEf();var pk=(S.locRes||[])[parseInt(id,10)];if(pk)S.ef.location=shortAddr(pk.display_name);S.locRes=[];
+      }else if(a==='locgps'){
+        readEf();if(!navigator.geolocation){S.err='Location is not available on this device.';return render();}
+        S.busy=true;render();
+        try{var pos=await new Promise(function(ok,no){navigator.geolocation.getCurrentPosition(ok,no,{enableHighAccuracy:true,timeout:15000});});
+          var rv=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+pos.coords.latitude+'&lon='+pos.coords.longitude);var jj=await rv.json();
+          S.ef.location=shortAddr(jj.display_name||(pos.coords.latitude.toFixed(5)+', '+pos.coords.longitude.toFixed(5)));S.locRes=[];}
+        catch(er){S.err='Could not get your location. Allow location access for this app, or type the address.';}
+        S.busy=false;
       }else if(a==='gnew'){S.newGroup=true;S.grp=false;var mq=await sb.from('team_members').select('user_id,display_name,role').eq('team_id',S.team.id);if(!mq.error)S.members=mq.data;
       }else if(a==='ggroup'){S.grp=true;
       }else if(a==='dm'){
@@ -997,8 +1032,8 @@ window.APP_CONFIG={
         var cl=val('d-custom');if(!cl){S.err='Type the new duty.';return render();}
         if(S.dutyOpts.indexOf(cl)<0){var oi=await sb.from('duty_options').insert({team_id:S.team.id,label:cl});if(oi.error)throw oi.error;}
         var dn=await sb.from('event_duties').insert({event_id:S.evId,label:cl});if(dn.error)throw dn.error;await loadEvents();
-      }else if(a==='evnew'){S.ef=newEf();S.efDel=false;window.scrollTo(0,0);
-      }else if(a==='evedit'){S.ef=efFrom(evById(id));S.efDel=false;window.scrollTo(0,0);
+      }else if(a==='evnew'){S.locRes=[];S.ef=newEf();S.efDel=false;window.scrollTo(0,0);
+      }else if(a==='evedit'){S.locRes=[];S.ef=efFrom(evById(id));S.efDel=false;window.scrollTo(0,0);
       }else if(a==='efcancel'){S.ef=null;S.efDel=false;
       }else if(a==='efsave'){
         readEf();S.busy=true;render();
@@ -1055,6 +1090,8 @@ window.APP_CONFIG={
     }
     if(t.id==='file'){var f=t.files&&t.files[0];t.value='';if(f){S.busy=true;render();sendMessage(f).catch(function(e){fail(e);}).then(function(){S.busy=false;render();});}return;}
     if(t.id==='g-ev'){S.gameEv=t.value;S.G=null;render();return;}
+    if(t.id==='e-oppsel'){readEf();if(S.ef){if(t.value==='__new'){S.ef.oppNew=true;S.ef.opponent='';}else{S.ef.oppNew=false;S.ef.opponent=t.value;}render();}return;}
+    if(t.id==='e-locsel'){readEf();if(S.ef&&t.value){S.ef.location=t.value;S.locRes=[];render();}return;}
     if(t.id==='e-type'){readEf();if(S.ef){if(S.ef.type!=='Game'&&!S.ef.title)S.ef.title=S.ef.type;render();}}
   });
   document.addEventListener('input',function(ev){var t=ev.target;if(t&&t.id==='draft'){S.draft=t.value;grow(t);}});

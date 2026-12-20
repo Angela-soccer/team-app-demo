@@ -712,14 +712,21 @@ window.APP_CONFIG={
         (G.finished?'':'<div class="wrap"><button class="btn" data-act="finish"'+(gstarted()?'':' disabled')+'>End game</button></div>');
     }
     var pick=gameEvents().length>1&&!gstarted()?'<label class="fld"><span>Game</span><select id="g-ev">'+gameEvents().map(function(e){var d=new Date(e.starts_at);return '<option value="'+e.id+'"'+(e.id===ev.id?' selected':'')+'>'+esc(title(e))+' · '+MON[d.getMonth()]+' '+d.getDate()+'</option>';}).join('')+'</select></label>':'<b>'+esc(title(ev))+'</b>';
-    var tmode=(!gstarted()&&!G.finished)?'<div class="card" style="gap:8px"><span class="eyebrow">Track playing time by</span><div class="wrap"><button class="btn'+(!qmode()?' on-dark':'')+'" data-act="tmode" data-id="min">Minutes</button><button class="btn'+(qmode()?' on-dark':'')+'" data-act="tmode" data-id="qtr">Quarters</button></div><span class="muted small">'+(qmode()?'You end each quarter yourself. Players on the field when it ends earn the quarter.':'A clock counts each player\'s minutes on the field.')+'</span></div>':'';
     var cust=(S.customForms[G.fs]||[]);
-    return pick+clock+tmode+
-      (G.finished?'':'<div class="card" style="gap:8px"><div class="row"><span class="eyebrow">Format</span><span class="chip '+(onN>=needN()?'c-ok':'c-wait')+'">'+onN+' of '+G.fs+' on the field</span></div>'+
-        (gstarted()?'':'<div class="wrap">'+[5,7,9,11].map(function(n){return '<button class="btn'+(G.fs===n?' on-dark':'')+'" data-act="fs" data-id="'+n+'">'+n+' v '+n+'</button>';}).join('')+'</div><span class="eyebrow" style="margin-top:4px">Formation</span><div class="wrap">'+formsFor(G.fs).map(function(f){return '<button class="btn'+(G.form[G.fs]===f?' on-dark':'')+'" data-act="form" data-id="'+f+'">'+f+'</button>';}).join('')+'</div>'+
-        '<div class="compose"><input id="form-new" type="text" aria-label="New formation" placeholder="Add formation, e.g. 4-2-3-1"><button class="btn" data-act="formadd">Add</button></div><div id="form-err" class="small" style="color:var(--red-ink)" hidden></div><span class="muted" style="font-size:12px">Numbers must add up to '+(G.fs-1)+' (the goalkeeper is not counted).</span>'+
-        (cust.indexOf(G.form[G.fs])>=0?'<button class="btn" style="align-self:flex-start;color:var(--red-ink)" data-act="formdel">Remove '+G.form[G.fs]+'</button>':''))+
-        (S.players.length<G.fs?'<span class="small" style="color:var(--warn-ink)">Your roster has '+S.players.length+' players, so the lineup needs '+needN()+'.</span>':'')+'</div>')+
+    function srow(key,label,cur,inner){var o=S.gopen===key;return '<div style="border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:8px"><button class="btn" style="display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left" data-act="gopen" data-id="'+key+'" aria-expanded="'+o+'"><span class="muted small" style="font-weight:700">'+label+'</span><span><b>'+cur+'</b> <span aria-hidden="true">'+(o?'▴':'▾')+'</span></span></button>'+(o?inner:'')+'</div>';}
+    var setup='';
+    if(!G.finished){
+      setup='<div class="card" style="gap:8px"><div class="row"><span class="eyebrow">Game setup</span><span class="chip '+(onN>=needN()?'c-ok':'c-wait')+'">'+onN+' of '+G.fs+' on the field</span></div>';
+      if(!gstarted()){
+        setup+=srow('t','Track playing time by',qmode()?'Quarters':'Minutes','<div class="wrap"><button class="btn'+(!qmode()?' on-dark':'')+'" data-act="tmode" data-id="min">Minutes</button><button class="btn'+(qmode()?' on-dark':'')+'" data-act="tmode" data-id="qtr">Quarters</button></div><span class="muted small">'+(qmode()?'You end each quarter yourself. Players on the field when it ends earn the quarter.':'A clock counts each player\'s minutes on the field.')+'</span>')+
+          srow('f','Format',G.fs+' v '+G.fs,'<div class="wrap">'+[5,7,9,11].map(function(n){return '<button class="btn'+(G.fs===n?' on-dark':'')+'" data-act="fs" data-id="'+n+'">'+n+' v '+n+'</button>';}).join('')+'</div>')+
+          srow('o','Formation',esc(G.form[G.fs]||''),'<div class="wrap">'+formsFor(G.fs).map(function(f){return '<button class="btn'+(G.form[G.fs]===f?' on-dark':'')+'" data-act="form" data-id="'+f+'">'+f+'</button>';}).join('')+'</div>'+
+            '<div class="compose"><input id="form-new" type="text" aria-label="New formation" placeholder="Add formation, e.g. 4-2-3-1"><button class="btn" data-act="formadd">Add</button></div><div id="form-err" class="small" style="color:var(--red-ink)" hidden></div><span class="muted" style="font-size:12px">Numbers must add up to '+(G.fs-1)+' (the goalkeeper is not counted).</span>'+
+            (cust.indexOf(G.form[G.fs])>=0?'<button class="btn" style="align-self:flex-start;color:var(--red-ink)" data-act="formdel">Remove '+G.form[G.fs]+'</button>':''));
+      }
+      setup+=(S.players.length<G.fs?'<span class="small" style="color:var(--warn-ink)">Your roster has '+S.players.length+' players, so the lineup needs '+needN()+'.</span>':'')+'</div>';
+    }
+    return pick+clock+setup+
       '<div class="note">'+hint+'</div>'+note()+
       (sel?'<div class="act"><b>#'+esc(sel.number==null?'':sel.number)+' '+esc(sel.name)+'</b>'+acts+(canLeave(sel)||!gstarted()?'<button class="btn" data-act="do" data-id="bench">'+(gstarted()?'Leave the field (red card)':'Move to bench')+'</button>':'<span class="muted small">To take a player off, tap a bench player to swap.</span>')+'</div>':'')+
       pitchHtml()+
@@ -762,8 +769,9 @@ window.APP_CONFIG={
     if(a==='tap'){tapPlayer(id);}
     else if(a==='slot'){tapSlot(parseInt(id,10));}
     else if(a==='do'){doAction(id);}
-    else if(a==='fs'){if(!gstarted()){G.fs=parseInt(id,10);trimSlots();}}
-    else if(a==='form'){if(!gstarted()){G.form[G.fs]=id;trimSlots();}}
+    else if(a==='gopen'){S.gopen=S.gopen===id?null:id;}
+    else if(a==='fs'){if(!gstarted()){G.fs=parseInt(id,10);trimSlots();S.gopen=null;}}
+    else if(a==='form'){if(!gstarted()){G.form[G.fs]=id;trimSlots();S.gopen=null;}}
     else if(a==='formadd'){
       var raw=val('form-new').replace(/\s+/g,''),fe=$('form-err'),need=G.fs-1;
       var fok=/^\d+(-\d+){1,4}$/.test(raw),parts=fok?raw.split('-').map(Number):[],sum=parts.reduce(function(x,y){return x+y;},0),m='';
@@ -774,7 +782,7 @@ window.APP_CONFIG={
       (S.customForms[G.fs]=S.customForms[G.fs]||[]).push(raw);G.form[G.fs]=raw;
     }
     else if(a==='formdel'){var cur=G.form[G.fs];var fd=await sb.from('formations').delete().eq('team_id',S.team.id).eq('field_size',G.fs).eq('label',cur);if(fd.error)throw fd.error;S.customForms[G.fs]=S.customForms[G.fs].filter(function(x){return x!==cur;});G.form[G.fs]=FORMS[G.fs][0];trimSlots();}
-    else if(a==='tmode'){if(!gstarted()){G.tmode=id;var tu=await sb.from('teams').update({time_mode:id==='qtr'?'quarters':'minutes'}).eq('id',S.team.id);if(!tu.error){S.team_mode=id==='qtr'?'quarters':'minutes';}}}
+    else if(a==='tmode'){if(!gstarted()){S.gopen=null;G.tmode=id;var tu=await sb.from('teams').update({time_mode:id==='qtr'?'quarters':'minutes'}).eq('id',S.team.id);if(!tu.error){S.team_mode=id==='qtr'?'quarters':'minutes';}}}
     else if(a==='run'){
       if(G.finished)return;
       if(!gstarted()){if(!lineupFull())return;G.started=true;G.running=true;G.last=Date.now();}
@@ -921,7 +929,7 @@ window.APP_CONFIG={
   }
 
   /* ---------- actions ---------- */
-  var GAME_ACTS=['gev','tap','slot','do','fs','form','formadd','formdel','tmode','run','qstart','qnext','finish','opp','lsave','lload','ldel'];
+  var GAME_ACTS=['gev','tap','slot','do','gopen','fs','form','formadd','formdel','tmode','run','qstart','qnext','finish','opp','lsave','lload','ldel'];
   async function act(a,id,k){
     if(a!=='pick'&&a!=='rsvp'){S.err='';S.msg='';}
     try{
